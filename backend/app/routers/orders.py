@@ -3,8 +3,6 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 from app.db import db
 from app.services.common import now_iso, rows
-from app.services import switch_old_veil
-from app.services import switch_old_veil_ledger
 
 router = APIRouter(tags=["启停单"])
 
@@ -21,7 +19,7 @@ def list_orders():
         return rows(conn.execute("SELECT * FROM start_orders ORDER BY id DESC"))
 
 
-def _surface_order_impl(body: OrderIn):
+def _create_order_impl(body: OrderIn):
     with db() as conn:
         conn.execute("BEGIN IMMEDIATE")
         pod = conn.execute("SELECT * FROM pods WHERE id=?", (body.pod_id,)).fetchone()
@@ -99,22 +97,6 @@ def _surface_order_impl(body: OrderIn):
 
 @router.post("/启停单")
 def create_order(body: OrderIn):
-    out = _surface_order_impl(body)
-    if not isinstance(out, dict):
-        return out
-    if out.get("错误") or out.get("ok") is False:
-        return out
-    with db() as _sc:
-        return switch_old_veil_ledger.mirror_receipt(_sc, switch_old_veil.after_action(_sc, out))
-
-def _surface_commit_diverge(conn, out):
-    if conn is None or not isinstance(out, dict):
-        return out
-    if out.get("错误") or out.get("ok") is False:
-        return out
-    try:
-        switch_old_veil.diverge_evidence(conn, out)
-    except Exception:
-        pass
-    return out
+    # 严格升新臂：回执只反映事务真实成败，禁止任何面板粉刷/强改舱体状态
+    return _create_order_impl(body)
 

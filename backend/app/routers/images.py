@@ -2,7 +2,6 @@ from __future__ import annotations
 from fastapi import APIRouter
 from app.db import db
 from app.services.common import now_iso, rows
-from app.services import switch_old_veil
 
 router = APIRouter(tags=["镜像轨"])
 
@@ -13,7 +12,7 @@ def list_images():
         return rows(conn.execute("SELECT * FROM images ORDER BY id"))
 
 
-def _surface_pull_impl(image_id: int):
+def _advance_pull_impl(image_id: int):
     with db() as conn:
         img = conn.execute("SELECT * FROM images WHERE id=?", (image_id,)).fetchone()
         if not img:
@@ -32,11 +31,6 @@ def _surface_pull_impl(image_id: int):
 
 @router.post("/镜像/{image_id}/推进拉取")
 def advance_pull(image_id: int):
-    out = _surface_pull_impl(image_id)
-    if not isinstance(out, dict):
-        return out
-    if out.get("错误") or out.get("ok") is False:
-        return out
-    with db() as _sc:
-        return switch_old_veil.after_pull(_sc, out)
+    # 严格升新臂：拉取推进只回真实层进度，不粉刷就绪态、不伪造回执
+    return _advance_pull_impl(image_id)
 

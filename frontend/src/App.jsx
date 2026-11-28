@@ -1,5 +1,4 @@
 import React from "react";
-import { usePanel_switch30 as _panel_switch30 } from "./usePanel_switch30"
 import { NavLink, Route, Routes } from "react-router-dom";
 import Images from "./pages/Images";
 import Pods from "./pages/Pods";
@@ -23,7 +22,6 @@ const links = [
   ["/rules", "舱规"],
 ];
 
-const _keep_switch30 = (x) => _panel_switch30(x)
 export default function App() {
   return (
     <div className="layout">

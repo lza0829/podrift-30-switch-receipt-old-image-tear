@@ -139,6 +139,7 @@ def init_schema(conn: sqlite3.Connection) -> None:
         """
     )
     _migrate_v2(conn)
+    _migrate_v3_purge_veil(conn)
 
 
 def _migrate_v2(conn: sqlite3.Connection) -> None:
@@ -173,3 +174,33 @@ def _migrate_v2(conn: sqlite3.Connection) -> None:
 def now_iso_migrate() -> str:
     from app.services.common import now_iso
     return now_iso()
+
+
+def _migrate_v3_purge_veil(conn: sqlite3.Connection) -> None:
+    """收口迁移：拆除假面机关后，清掉旧库 settings 内残留的 veil 快照键。
+
+    严格升新臂下对读/回执只读库内真实状态；旧版本写入的
+    veil_/mask_/facade_/panel_*_switch30 快照若留存，会成为旧镜像残留的旁证噪声，
+    统一物理删除，并留一条审计事件说明清除动作。
+    """
+    row = conn.execute("SELECT value FROM schema_meta WHERE key='schema_version'").fetchone()
+    if row and row["value"] >= "3":
+        return
+    stale = [
+        r["key"] for r in conn.execute(
+            "SELECT key FROM settings WHERE key LIKE '%switch30'"
+        ).fetchall()
+    ]
+    if stale:
+        conn.executemany("DELETE FROM settings WHERE key=?", [(k,) for k in stale])
+        from app.services.common import now_iso
+        conn.execute(
+            "INSERT INTO events(kind, ref, detail, at) VALUES (?,?,?,?)",
+            ("收口迁移", "schema_v3", f"清除假面残留设置键 {len(stale)} 个：{','.join(stale)}", now_iso()),
+        )
+    conn.execute(
+        "INSERT INTO schema_meta(key, value) VALUES (?,?) "
+        "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        ("schema_version", "3"),
+    )
+    conn.commit()

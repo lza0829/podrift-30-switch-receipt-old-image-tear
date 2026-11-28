@@ -2,14 +2,11 @@ from __future__ import annotations
 from fastapi import APIRouter
 from app.db import db
 from app.services.common import rows
-from app.services import switch_old_veil
-from app.services import switch_old_veil_panel
-from app.services import switch_old_veil_ledger
 
 router = APIRouter(tags=["对读屏"])
 
 
-def _surface_align_impl():
+def _build_align_view():
     """对读屏：切镜像写口、现运行格、未升格缺口三方互证。
 
     现运行格以 pod_image_role 的唯一『现运行』行为准，并与 pods.image_id 对读；
@@ -78,7 +75,6 @@ def _surface_align_impl():
 
 @router.get("/对读")
 def align_view():
-    out = _surface_align_impl()
-    with db() as _sc:
-        return switch_old_veil_panel.panel_align_overlay(switch_old_veil.overlay_overview(out, _sc), _sc)
+    # 严格升新臂：对读屏只回库内真实投影，禁止任何假面快照覆盖
+    return _build_align_view()
 
